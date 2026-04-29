@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Expense Tracker</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+            padding: 30px 20px;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2rem;
+            margin-bottom: 30px;
+            background: linear-gradient(135deg, #6366f1, #a855f7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        .card {
+            background: #1e293b;
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid #334155;
+        }
+
+        .card h2 {
+            font-size: 1.1rem;
+            margin-bottom: 18px;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 12px;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            color: #e2e8f0;
+            font-size: 0.95rem;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #6366f1;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        button:hover { opacity: 0.85; }
+
+        .btn-add {
+            background: linear-gradient(135deg, #6366f1, #a855f7);
+            color: white;
+        }
+
+        .btn-insight {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            margin-top: 12px;
+        }
+
+        .expense-list {
+            max-height: 320px;
+            overflow-y: auto;
+        }
+
+        .expense-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            margin-bottom: 8px;
+            background: #0f172a;
+            border-radius: 10px;
+            border-left: 4px solid #6366f1;
+        }
+
+        .expense-item .info { flex: 1; }
+        .expense-item .info .desc { font-size: 0.85rem; color: #94a3b8; }
+        .expense-item .amount { font-weight: 700; color: #a855f7; margin-right: 12px; }
+
+        .delete-btn {
+            background: #ef4444;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-size: 0.8rem;
+            width: auto;
+            cursor: pointer;
+        }
+
+        .insight-box {
+            background: #0f172a;
+            border-radius: 10px;
+            padding: 16px;
+            font-size: 0.95rem;
+            line-height: 1.7;
+            color: #a3e635;
+            min-height: 80px;
+            border: 1px solid #334155;
+        }
+
+        .total-bar {
+            text-align: center;
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #6366f1;
+            margin-bottom: 16px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 220px;
+        }
+
+        .full-width { grid-column: 1 / -1; }
+
+        .category-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            background: #312e81;
+            color: #a5b4fc;
+            margin-bottom: 4px;
+        }
+    </style>
+</head>
+<body>
+    <h1>💸 Smart Expense Tracker</h1>
+
+    <div class="container">
+
+        <!-- Add Expense Form -->
+        <div class="card">
+            <h2>➕ Add Expense</h2>
+            <input type="number" id="amount" placeholder="Amount (₹)" min="1" />
+            <select id="category">
+                <option value="">Select Category</option>
+                <option value="Food">🍔 Food</option>
+                <option value="Transport">🚗 Transport</option>
+                <option value="Shopping">🛍️ Shopping</option>
+                <option value="Entertainment">🎮 Entertainment</option>
+                <option value="Health">💊 Health</option>
+                <option value="Education">📚 Education</option>
+                <option value="Utilities">💡 Utilities</option>
+                <option value="Other">📦 Other</option>
+            </select>
+            <input type="text" id="description" placeholder="Description (e.g. Lunch at cafe)" />
+            <button class="btn-add" onclick="addExpense()">Add Expense</button>
+        </div>
+
+        <!-- Chart -->
+        <div class="card">
+            <h2>📊 Spending by Category</h2>
+            <div class="chart-container">
+                <canvas id="pieChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Expense List -->
+        <div class="card full-width">
+            <h2>📋 Recent Expenses</h2>
+            <div class="total-bar" id="totalDisplay">Total: ₹0</div>
+            <div class="expense-list" id="expenseList">
+                <p style="color:#475569; text-align:center;">No expenses yet.</p>
+            </div>
+        </div>
+
+        <!-- AI Insights -->
+        <div class="card full-width">
+            <h2>🤖 AI Spending Insights</h2>
+            <div class="insight-box" id="insightBox">
+                Click the button below to get AI-powered insights on your spending habits.
+            </div>
+            <button class="btn-insight" onclick="getInsights()">✨ Analyze My Spending</button>
+        </div>
+
+    </div>
+
+    <script>
+        let pieChart = null;
+
+        async function loadExpenses() {
+            const res = await fetch("/expenses");
+            const expenses = await res.json();
+
+            const list = document.getElementById("expenseList");
+            const totalDisplay = document.getElementById("totalDisplay");
+
+            if (expenses.length === 0) {
+                list.innerHTML = '<p style="color:#475569; text-align:center;">No expenses yet.</p>';
+                totalDisplay.textContent = "Total: ₹0";
+                updateChart({});
+                return;
+            }
+
+            let total = 0;
+            const categoryTotals = {};
+
+            list.innerHTML = expenses.map(e => {
+                total += e.amount;
+                categoryTotals[e.category] = (categoryTotals[e.category] || 0) + e.amount;
+                return `
+                    <div class="expense-item">
+                        <div class="info">
+                            <span class="category-badge">${e.category}</span>
+                            <div>${e.description || "—"}</div>
+                            <div class="desc">${e.date}</div>
+                        </div>
+                        <span class="amount">₹${e.amount.toFixed(2)}</span>
+                        <button class="delete-btn" onclick="deleteExpense(${e.id})">✕</button>
+                    </div>
+                `;
+            }).join("");
+
+            totalDisplay.textContent = `Total: ₹${total.toFixed(2)}`;
+            updateChart(categoryTotals);
+        }
+
+        function updateChart(data) {
+            const ctx = document.getElementById("pieChart").getContext("2d");
+            if (pieChart) pieChart.destroy();
+
+            const labels = Object.keys(data);
+            const values = Object.values(data);
+            const colors = [
+                "#6366f1","#a855f7","#10b981","#f59e0b",
+                "#ef4444","#3b82f6","#ec4899","#14b8a6"
+            ];
+
+            pieChart = new Chart(ctx, {
+                type: "doughnut",
+                data: {
+                    labels,
+                    datasets: [{
+                        data: values,
+                        backgroundColor: colors.slice(0, labels.length),
+                        borderWidth: 2,
+                        borderColor: "#1e293b"
+                    }]
+                },
+                options: {
+                    plugins: {
+                        legend: {
+                            labels: { color: "#94a3b8", font: { size: 12 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        async function addExpense() {
+            const amount = document.getElementById("amount").value;
+            const category = document.getElementById("category").value;
+            const description = document.getElementById("description").value;
+
+            if (!amount || !category) {
+                alert("Please enter amount and category!");
+                return;
+            }
+
+            await fetch("/expenses", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ amount: parseFloat(amount), category, description })
+            });
+
+            document.getElementById("amount").value = "";
+            document.getElementById("category").value = "";
+            document.getElementById("description").value = "";
+            loadExpenses();
+        }
+
+        async function deleteExpense(id) {
+            await fetch(`/expenses/${id}`, { method: "DELETE" });
+            loadExpenses();
+        }
+
+        async function getInsights() {
+            const box = document.getElementById("insightBox");
+            box.textContent = "🔄 Analyzing your spending...";
+
+            const res = await fetch("/insights");
+            const data = await res.json();
+            box.textContent = data.insight;
+        }
+
+        loadExpenses();
+    </script>
+</body>
+</html>
